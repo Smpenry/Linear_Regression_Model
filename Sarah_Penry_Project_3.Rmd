@@ -1,0 +1,350 @@
+---
+title: "Project 3"
+author: "Sarah Penry"
+date: "2025-11-17"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+# Introduction
+
+My research question is: What factors most impact the median age of counties in North Carolina? The dataset I chose includes data from the entire US, but I am selecting data from North Carolina counties in 2020. Although median age might at first seem like a trivial statistic, in reality, the median age of a county, state, or country can shape its economy and tell us a lot about other important statistics relating to that place. Economic growth rates, housing markets, labor force participation, and educational systems are all greatly impacted by the median age of a county. For example, if a county has a higher median age, they might have difficulties fully staffing a labor force and their economic production could decrease. Therefore, median age is very important when looking at factors such as this which could greatly impact citizens' quality of life and overall well-being in counties in North Carolina.
+
+# Background
+
+Before examining my data, I did some preliminary research regarding the topic of median age. I was curious as to what the implications of median age could be. The results from my research were shocking. I found that nearly every state in the US has an aging population. This aging population is not without impact, rather "Economic growth is likely to slow as a larger percentage of the population ages out of the workplace or retires. Already, shortages in critical industries such as blue-collar trades and primary healthcare are being reported, and little relief is in sight. Healthcare services are likely to be strained as the population ages and requires more frequent and involved care. Assisted-living facilities will become more crowded, and it will become more difficult to find skilled employees willing to work for low wages. [Finally] Schools will have fewer students, leading to greater consolidation and longer commutes for children. Competition for high-performing schools is likely to become even more intense as the number of schools shrinks" (Social Explorer). After reading this, I became even more convinced of the importance of discovering what impacts median age. I found that "lower income countries tend to have a lower median age"(Ritchie and Roser). Therefore I chose my first variable, the ratio of income to poverty of NC counties. This is also my first key term which is calculated by dividing the total family income by the poverty level of the family. A larger result means the family is further above the poverty threshold and a smaller result means that they are closer to or below the poverty threshold. After doing more research, I selected undergrad, household size, and educational/healthcare count as my final variables. I selected undergrad, which represents the number of people with an undergraduate degree, because "Nearly four-in-ten Americans ages 25 and older have a bachelor’s degree, a share that has grown over the last decade"(Schaeffer). This means that counties with more bachelors degrees could be more likely to have younger populations. I also selected household size because bigger families might be more likely to have many children. Finally, I selected educational and healthcare workers because more teachers could relate to more schools and young people.
+
+# Data and Methods
+
+## Loading The Data
+
+```{r}
+library(tidycensus)
+library(tidyverse)
+library(sf)
+library(tmap)
+```
+
+```{r}
+#census_api_key("80639c29f94faaab6c5ed9d3f339c8869c7bfb67", install = TRUE, overwrite = TRUE)
+readRenviron("~/.Renviron")
+Sys.getenv("CENSUS_API_KEY")
+```
+
+```{r}
+nc_county <- get_acs(
+  geography = "county",
+  variables = c(educational.health.care.count = "B08126_011E",
+                 median.age = "B01002_001E",
+                 ratio.income.poverty = "C17002_001E",
+                 household.size = "B25010_001E",
+                 undergrad = "B28012_013E"),
+  state = "NC",
+  year = 2020,
+  output = "wide",
+  geometry = TRUE)
+```
+
+## **First Model – Impact of educational and health care workers on median age of counties**
+
+```{r}
+model1 <- lm(median.age ~ educational.health.care.count, data = nc_county)
+slope1 <- coef(model1)[2]
+
+nc_county |>
+  ggplot(aes(x = educational.health.care.count, y = median.age)) +
+  geom_point() +
+  geom_smooth() +
+   scale_x_continuous(limits = c(0, 120000)) +
+  scale_y_continuous(limits = c(0, 100)) +
+  annotate("text", label = slope1, x = 50000, y = 100, size = 6, color = "red")
+
+
+```
+
+### Explain the Model
+
+This graph represents linear regression with median age being the dependent variable and educational health care count being the independent variable. This means I am measuring the impact that the number of educational and health care professionals has on the median age of counties. The slope of the model is approximately -0.0001 which means that as there are more educational health care professionals in a county, the population is younger. However, it is important to note that this slope is very small which means that while there is the suggestion of a relationship, it appears to be relatively weak.
+
+## **Second Model – Impact of the ratio of income to poverty on median age of counties**
+
+```{r}
+
+model2 <- lm(median.age ~ ratio.income.poverty, data = nc_county)
+slope2 <- coef(model2)[2]
+
+nc_county |>
+  ggplot(aes(x = ratio.income.poverty, y = median.age)) +
+  geom_point() +
+  geom_smooth() +
+   scale_x_continuous(limits = c(0, 1078174)) +
+  scale_y_continuous(limits = c(0, 100)) +
+  annotate("text", label = slope2, x = 500000, y = 100, size = 6, color = "red")
+```
+
+### Explain the Results
+
+This graph represents linear regression with median age being the dependent variable and the ratio of income to poverty being the independent variable. This means I am measuring the impact that the ratio of income to poverty has on the median age of counties. The slope of the model is approximately -1.39 which means that as the ratio of income to poverty increases in a county, the population is younger. The slope of this model is not very large which means that while there could be a correlation, it appears to be weak.
+
+## **Third Model – Impact of undergraduate degree on median age of population**
+
+```{r}
+
+#max(nc_county$undergrad)
+
+model3 <- lm(median.age ~ undergrad, data = nc_county)
+slope3 <- coef(model3)[2]
+
+nc_county |>
+  ggplot(aes(x = undergrad, y = median.age)) +
+  geom_point() +
+  geom_smooth() +
+   scale_x_continuous(limits = c(0, 70000)) +
+  scale_y_continuous(limits = c(0, 100)) +
+  annotate("text", label = slope3, x = 35000, y = 100, size = 6, color = "red")
+```
+
+### Explain the Results
+
+This graph represents linear regression with median age being the dependent variable and undergrad being the independent variable. This means I am measuring the impact that the count of undergrad degrees has on the median age of counties. The slope of the model is approximately -0.0002 which means that as there are more undergrad degrees in a county, the population is younger. However, it is important to note that this slope is very small which means that while there is the suggestion of a relationship, it appears to be relatively weak.
+
+## **Fourth Model – Impact of household size on median age of population**
+
+```{r}
+
+#max(nc_county$household.size)
+
+model4 <- lm(median.age ~ household.size, data = nc_county)
+slope4 <- coef(model4)[2]
+
+nc_county |>
+  ggplot(aes(x = household.size, y = median.age)) +
+  geom_point() +
+  geom_smooth() +
+   scale_x_continuous(limits = c(1.75, 3)) +
+  scale_y_continuous(limits = c(0, 100)) +
+  annotate("text", label = slope4, x = 2.4, y = 100, size = 6, color = "red")
+```
+
+### Explain the Results
+
+This graph represents linear regression with median age being the dependent variable and household size being the independent variable. This means I am measuring the impact that the household size has on the median age of counties. The slope of the model is approximately -17 which means that as there as the household size increases, the population is younger. The slope of this graph appears to be larger which means that there is a moderate/significant association between the variables.
+
+## Summary Statistics
+
+```{r}
+first.model.county <- lm(median.age ~ educational.health.care.count, data = nc_county)
+summary(first.model.county)
+```
+
+### Explain the Results
+
+The coefficient of the educational and healthcare workers variable is very small which means there is a small impact on the dependent variable. However, the p-value of this data is also very small which means the results we are experiencing are small, but significant. The r squared value is 0.20 which means this variable accounts for 20 percent of the variance in median age.
+
+```{r}
+second.model.county <- lm(median.age ~ ratio.income.poverty, data = nc_county)
+summary(second.model.county)
+```
+
+### Explain the Results
+
+The coefficient of the ratio of income to poverty variable is very small which means there is a small impact on the dependent variable. However, the p-value of this data is also very small which means the results we are experiencing are small, but significant. The r squared value is 0.19 which means this variable accounts for 19 percent of the variance in median age.
+
+```{r}
+third.model.county <- lm(median.age ~ undergrad, data = nc_county)
+summary(third.model.county)
+```
+
+### Explain the Results
+
+The coefficient of the undergraduate variable is very small which means there is a small impact on the dependent variable. However, the p-value of this data is also very small which means the results we are experiencing are small, but significant. The r squared value is 0.26 which means this variable accounts for 26 percent of the variance in median age.
+
+```{r}
+fourth.model.county <- lm(median.age ~ household.size, data = nc_county)
+summary(fourth.model.county)
+```
+
+### Explain the Results
+
+The coefficient of the household size variable is larger which means there is a relatively large impact on the dependent variable. The p-value of this data is very small which means the results we are experiencing are small, but significant. The r squared value is 0.40 which means this variable accounts for 40 percent of the variance in median age.
+
+## Multiple Regression Model
+
+```{r}
+mult.regression <- lm(median.age ~ 
+                         ratio.income.poverty + educational.health.care.count + undergrad + household.size, 
+                         data = nc_county)
+summary(mult.regression)
+```
+
+### Explain the Results In Results Section!
+
+```{r}
+as.data.frame(nc_county) |> 
+  select(median.age, educational.health.care.count, ratio.income.poverty, undergrad, ) |> 
+  pairs(col="#69b3a2", lower.panel=panel.smooth)
+```
+
+## Mapping the Variables
+
+```{r}
+ggplot(nc_county, aes(x = educational.health.care.count)) +
+  geom_histogram(binwidth = 2000, color = "white") +
+  labs(x = "Educational and Healthcare Count",
+       y = "Count of Counties",
+       title = "Distribution of Educational/Healthcare Count in NC Counties")
+```
+
+```{r}
+map1 <- tm_shape(nc_county) +
+  tm_fill("educational.health.care.count",
+          palette = "Blues",
+          style = "quantile",
+          title = "Educational/Healthcare Count") +
+  tm_borders(col = "gray40") +
+    tm_credits(
+    "Data: US Census (2020)\nBy: Sarah Penry",
+    position = c("LEFT", "BOTTOM"),
+    size = 0.7)
+  
+```
+
+### Explain the results
+
+The histogram represents the distribution of educational and healthcare workers across NC counties. As observed, most of the counties have less than 25000 healthcare workers, however some counties do have significantly more. In the map, we can observe that certain counties like orange, durham, and wake have more educational and healthcare workers than the others which aligns with the histogram.
+
+```{r}
+ggplot(nc_county, aes(x = ratio.income.poverty)) +
+  geom_histogram(binwidth = 15000, color = "white") +
+  labs(x = "Ratio of Income to Poverty",
+       y = "Count of Counties",
+       title = "Distribution of Ratio of Income to Poverty in NC Counties")
+```
+
+```{r}
+map2 <- tm_shape(nc_county) +
+  tm_fill("ratio.income.poverty",
+          palette = "Blues",
+          style = "quantile",
+          title = "Ratio of Income to Poverty") +
+  tm_borders(col = "gray40") +
+    tm_credits(
+    "Data: US Census (2020)\nBy: Sarah Penry",
+    position = c("LEFT", "BOTTOM"),
+    size = 0.7)
+ 
+```
+
+### Explain the Results
+
+The histogram represents the distribution of ratio of income to poverty in North Carolina. Most counties are on the lower end of this scale, however there are a few outliers. The map reveals that counties such as Durham and Wake county have significantly higher income to poverty ratios.
+
+```{r}
+ggplot(nc_county, aes(x = undergrad)) +
+  geom_histogram(binwidth = 1000, color = "white") +
+  labs(x = "Number of people with undergrad degrees",
+       y = "Count of Counties",
+       title = "Distribution of Undergraduate Degrees in NC Counties") 
+```
+
+```{r}
+map3 <- tm_shape(nc_county) +
+  tm_fill("undergrad",
+          palette = "Blues",
+          style = "quantile",
+          title = "Undergraduate Degree") +
+  tm_borders(col = "gray40") +
+   tm_credits(
+    "Data: US Census (2020)\nBy: Sarah Penry",
+    position = c("LEFT", "BOTTOM"),
+    size = 0.7)
+```
+
+### Explain the results:
+
+This histogram represents the distribution of people with undergraduate degrees in NC. Most counties have less than 10,000 however, there are some outliers. The map reveals that counties with big schools such as wake, orange, and durham have more undergraduate degrees than the others.
+
+```{r}
+ggplot(nc_county, aes(x = household.size)) +
+  geom_histogram(binwidth = 0.05, color = "white") +
+  labs(x = "Household Size",
+       y = "Count of Counties",
+       title = "Distribution of Household Size in NC Counties")
+```
+
+```{r}
+map4 <- tm_shape(nc_county) +
+  tm_fill("household.size",
+          palette = "Blues",
+          style = "quantile",
+          title = "Household size") +
+  tm_borders(col = "gray40") +
+    tm_credits(
+    "Data: US Census (2020)\nBy: Sarah Penry",
+    position = c("LEFT", "BOTTOM"),
+    size = 0.7)
+```
+
+### Explain the results
+
+This histogram represents the distribution of household size in NC. Unlike the other maps which are more skewed, this one looks approximately normal, meaning that most of the values are falling near the mean. There do appear to be 2 outliers, one of which around zero and the other around 3. The map of household size shows that counties such as wake, durham, and orange which were more extreme values in previous maps, are actually on the lower end of household size in this map. It also appears that central NC has bigger households whereas the very ends of NC have smaller households.
+
+```{r}
+tmap_arrange(map1, map2, map3, map4, ncol=2, nrow=2)
+```
+
+# Results
+
+## Multiple Regression Model Analysis
+
+```{r}
+mult.regression <- lm(median.age ~ 
+                         ratio.income.poverty + educational.health.care.count + undergrad + household.size, 
+                         data = nc_county)
+summary(mult.regression)
+```
+
+### Explaining the Model
+
+The coefficients of most of these values are small which means that the variables have a smaller impact on the median age of counties. However, household size has the largest impact with a coefficient of around -17. This means that as household size increases, median age significantly decreases. Additionally to the magnitude of these variables, their direction also matters. The ratio of income to poverty is the only positive variable which means that as the ratio of income to poverty increases, so does age. All other variables are negatively associated with the dependent variable so as one increases, the median age decreases. The adjusted R-squared value is 0.66. This means that the independent variables account for about 66 percent of the variance in the dependent variable so the variables explain about 66 percent of why median age looks a certain way. The intercept is around 84 which means that when all independent variables are 0, the median age is 84. Finally, the p value is less than 0.05 which means the results are significant. However, if you look at the individual p values, it is important to note that the educational and healthcare workers variable is not less than 0.05 and is therefore not significant even if the model as a whole is significant.
+
+## Mapping the Residuals
+
+```{r}
+nc_county$resids <- mult.regression$residuals
+
+tm_shape(nc_county) + 
+  tm_polygons(fill = "resids",
+              fill.scale = tm_scale_intervals(midpoint=0, values="-tableau.orange_blue_white_diverging"), 
+              fill.legend = tm_legend("Residuals – County 2020", 
+                                      position=tm_pos_out(pos.h="right"))) +
+  tm_title("Model Residuals, NC County 2020") + 
+  tm_layout(scale=.5, inner.margins=c(0.1, 0.1, 0.1, 0.1))
+```
+
+### Explain the results
+
+This residual model plots the values that are furthest and closest to the expected value of median age. Some values that diverge from the expected are Wake county and Brunswick county. These counties have populations that are older than expected. This makes sense because Wake county has a lot of resources such as retirement homes that might be appealing to older people. Similarly, Brunswick is home to popular retirement destinations such as Sunset Beach. On the other end of the spectrum, Watuga and Onslow Counties have younger populations. This makes sense because Watuga county is home to a university and most of its population is involved with that university. Onslow county is home to a military base that also attracts younger people.
+
+# Conclusion
+
+Prior to doing any data analysis and based on my research I thought that the most important factors that would lead to median age would be income to poverty ratio and household size. While I did indeed find that household size has the largest impact on median age, what I found with income to poverty ratio surprised me. When I did linear regression with only the income to poverty ratio I found that there was a small negative association between the variables. This means that as the income to poverty ratio increases and people get further above the poverty line, age decreases. This shocked me because my research suggested that the opposite was true. In order to examine this further I did multiple linear regression. When I held the variables household size, undergraduate degree, and number of educational/healthcare workers constant, I found that there was actually a positive correlation between the variables. Therefore, as people get further above the poverty line they tend to be older. The results I got in the single linear regression were likely impacted by some sort of confounding variable and when I reduced the amount of possible confounding variables by holding them constant in multiple linear regression, the true impact of the poverty to income ratio was revealed.
+
+This impact was also revealed to be significant. In fact, most of the variables I chose have a significant impact on the dependent variable. I discovered this by looking at the p values of the variables in my multiple regression model. In this model I discovered that the p-value of the educational and healthcare workers variable is not less than 0.05 making it the only non-significant variable. This means that independent of the other variables, it is not a good predictor of median age. This was also suprising because in my single linear regression the variable was shown to be significant. Overall, the p-value of the model is less than 0.05 making my model as a whole significant.
+
+These results imply that an increase in household size has a strong correlation with a decrease in median age, more undergraduate degrees have a weak, but significant, correlation with a decrease in median age, an increasing ratio of income to poverty has a weak, but significant correlation with a increase in median age, and an increase of educational and healthcare workers has a non-significant impact on median age.
+
+If I were to do this differently next time I would make sure to choose more variables. I did a decent amount of research to find the variables I thought would be most significant, but in retrospect I could have chosen a lot more. Some of my coefficients were small which meant that they had a weak impact on the dependent variable and if I had chosen more variables I likely would have found some higher coefficient variables.
+
+# References
+
+“Median Age in the USA \| Social Explorer.” *Socialexplorer.com*, 2025, www.socialexplorer.com/home/post/median-age-usa-implications.
+
+‌Ritchie, Hannah, and Max Roser. “Age Structure.” *Our World in Data*, Feb. 2024, ourworldindata.org/age-structure.
+
+Schaeffer, Katherine. “10 Facts about Today’s College Graduates.” *Pew Research Center*, Pew Research Center, 12 Apr. 2022, www.pewresearch.org/short-reads/2022/04/12/10-facts-about-todays-college-graduates/.
+
+‌
